@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+tests
+terraform
+ansible
+k8s
+monitoring
+Jenkinsfile
+README.md
+.gitignore
+*.log

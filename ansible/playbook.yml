@@ -1,0 +1,55 @@
+---
+- name: Configure Docker host and deploy Task API container
+  hosts: app_hosts
+  become: true
+
+  vars:
+    app_image: "ghcr.io/tagging-danger/cloud-native-devops-pipeline:latest"
+    container_name: "task-api"
+    app_port: 3000
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install required packages and Docker
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - curl
+          - ca-certificates
+        state: present
+
+    - name: Ensure Docker service is running and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Pull latest Task API container image
+      ansible.builtin.command: "docker pull {{ app_image }}"
+      changed_when: true
+
+    - name: Stop and remove any existing container instance
+      ansible.builtin.command: "docker rm -f {{ container_name }}"
+      failed_when: false
+      changed_when: true
+
+    - name: Run Task API container
+      ansible.builtin.command: >
+        docker run -d
+        --name {{ container_name }}
+        --restart unless-stopped
+        -p {{ app_port }}:3000
+        -e NODE_ENV=production
+        {{ app_image }}
+      changed_when: true
+
+    - name: Verify service health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/healthz"
+        status_code: 200
+      retries: 5
+      delay: 3
